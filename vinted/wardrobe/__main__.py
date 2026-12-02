@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from collections import Counter
 from datetime import UTC
 from datetime import datetime
 
@@ -65,10 +66,23 @@ async def sync_member(user_id: str, store: FirestoreStore) -> None:
 
 
 def list_members(store: FirestoreStore) -> None:
-    table = Table("ID", "Username", "URL")
+    table = Table("ID", "Username")
+    for state in (ItemState.ACTIVE, ItemState.SOLD, ItemState.DELETED):
+        table.add_column(state.capitalize(), justify="right")
+    table.add_column("URL", overflow="fold")
     for user_id, doc in sorted(store.load_wardrobe_members().items()):
         login = (doc.get("api") or {}).get("login", "")
-        table.add_row(user_id, login, MEMBER_URL.format(user_id=user_id))
+        counts = Counter(item.get("state") for item in store.load_wardrobe_items(user_id).values())
+        sold = counts[ItemState.SOLD]
+        total = sum(counts[s] for s in (ItemState.ACTIVE, ItemState.SOLD, ItemState.DELETED))
+        table.add_row(
+            user_id,
+            login,
+            str(counts[ItemState.ACTIVE]),
+            f"{sold} ({sold / total:.0%})" if total else "0",
+            str(counts[ItemState.DELETED]),
+            MEMBER_URL.format(user_id=user_id),
+        )
     Console().print(table)
 
 
