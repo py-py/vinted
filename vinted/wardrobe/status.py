@@ -18,6 +18,7 @@ import re
 import httpx
 
 from ..constants import PRODUCT_URL
+from ..utils import get_with_backoff
 from .models import ItemState
 
 STATUS_PLUGIN_RE = re.compile(r'\{"data":\{([^{}]*)\}[^{}]*?"name":"buyer_item_status"')
@@ -46,8 +47,13 @@ def parse_item_state(html: str) -> ItemState:
 
 
 async def check_item_state(client: httpx.AsyncClient, item_id: int | str) -> ItemState:
-    """Fetch the item page and classify it. Raises on errors other than 404."""
-    resp = await client.get(PRODUCT_URL.format(product_id=item_id))
+    """
+    Fetch the item page and classify it. Raises on errors other than 404.
+
+    Retries 429s: a member who empties their wardrobe leaves every saved item
+    missing, and hundreds of back-to-back page checks get rate-limited.
+    """
+    resp = await get_with_backoff(client, PRODUCT_URL.format(product_id=item_id))
     if resp.status_code == 404:
         return ItemState.DELETED
     resp.raise_for_status()

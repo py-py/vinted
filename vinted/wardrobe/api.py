@@ -15,6 +15,7 @@ MEMBER_URL = "https://www.vinted.pl/member/{user_id}"
 
 BANNED_RE = re.compile(r'"is_account_banned":(true|false)')
 DELETED_RE = re.compile(r'"is_deleted":(true|false)')
+ITEM_COUNT_RE = re.compile(r'"item_count":(\d+)')
 
 
 def parse_member_state(html: str, user_id: str) -> MemberState:
@@ -22,7 +23,9 @@ def parse_member_state(html: str, user_id: str) -> MemberState:
 
     The profile's user object (`"id":{user_id},"anon_id"...`) carries
     `is_account_banned` / `is_deleted`; a banned member's wardrobe API returns
-    no items. Search from that object so other users on the page don't match.
+    no items. `item_count: 0` on an otherwise active member means their items
+    are hidden/removed — HIDDEN, so sync skips checking every saved item.
+    Search from that object so other users on the page don't match.
     """
     text = html.replace('\\"', '"')
     start = text.find(f'"id":{user_id},"anon_id"')
@@ -31,6 +34,8 @@ def parse_member_state(html: str, user_id: str) -> MemberState:
         return MemberState.DELETED
     if (m := BANNED_RE.search(text)) and m.group(1) == "true":
         return MemberState.BANNED
+    if (m := ITEM_COUNT_RE.search(text)) and m.group(1) == "0":
+        return MemberState.HIDDEN
     return MemberState.ACTIVE
 
 

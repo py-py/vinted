@@ -85,12 +85,13 @@ def test_listed_at_none_without_photos() -> None:
 ###############################################################################
 
 
-def member_page(user_id: int, *, banned: bool, deleted: bool = False) -> str:
+def member_page(user_id: int, *, banned: bool, deleted: bool = False, item_count: int = 5) -> str:
     """Escaped flight-data snippet: another user first, then the profile user."""
     other = '{\\"id\\":1,\\"anon_id\\":\\"x\\",\\"is_account_banned\\":true,\\"is_deleted\\":true}'
     user = (
         f'{{\\"id\\":{user_id},\\"anon_id\\":\\"y\\",'
-        f'\\"is_account_banned\\":{str(banned).lower()},\\"is_deleted\\":{str(deleted).lower()}}}'
+        f'\\"is_account_banned\\":{str(banned).lower()},\\"is_deleted\\":{str(deleted).lower()},'
+        f'\\"item_count\\":{item_count}}}'
     )
     return other + user
 
@@ -106,3 +107,13 @@ def test_member_banned() -> None:
 def test_member_deleted() -> None:
     page = member_page(5, banned=False, deleted=True)
     assert parse_member_state(page, "5") == MemberState.DELETED
+
+
+def test_member_hidden() -> None:
+    page = member_page(183486796, banned=False, item_count=0)
+    assert parse_member_state(page, "183486796") == MemberState.HIDDEN
+
+
+def test_member_banned_with_no_items() -> None:
+    page = member_page(311512854, banned=True, item_count=0)
+    assert parse_member_state(page, "311512854") == MemberState.BANNED

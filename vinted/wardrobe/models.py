@@ -19,6 +19,7 @@ class MemberState(StrEnum):
     ACTIVE = "active"
     BANNED = "banned"
     DELETED = "deleted"
+    HIDDEN = "hidden"  # not banned/deleted, but profile `item_count` is 0
 
 
 # States that can still change: re-checked on every sync while missing.
