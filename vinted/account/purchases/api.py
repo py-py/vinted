@@ -109,6 +109,7 @@ async def build_order(client: httpx.AsyncClient, raw_order: dict) -> Order:
         tx_item = tx_items_by_id.get(it["id"], {})
         listed_dict = tx_item.get("price") or {}
         photos = tx_item.get("photos") or []
+        photo_urls = [p["url"] for p in photos if p.get("url")]
         items.append(
             OrderItem(
                 id=it["id"],
@@ -118,8 +119,9 @@ async def build_order(client: httpx.AsyncClient, raw_order: dict) -> Order:
                 condition=it.get("status") or tx_item.get("status", "") or "",
                 url=tx_item.get("url", ""),
                 catalog_id=tx_item.get("catalog_id"),
-                photo_url=it.get("photo_url", ""),
-                photo_urls=[p["url"] for p in photos if p.get("url")],
+                # escrow items return `photo_url: null` for some items (e.g. deleted)
+                photo_url=it.get("photo_url") or (photo_urls[0] if photo_urls else ""),
+                photo_urls=photo_urls,
                 paid_price=_amount(paid_dict) or None,
                 listed_price=_amount(listed_dict) or None,
                 currency=_currency(paid_dict),

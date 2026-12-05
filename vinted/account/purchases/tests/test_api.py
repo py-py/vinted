@@ -278,3 +278,13 @@ async def test_raises_on_http_error(build, routes) -> None:
 
     with pytest.raises(httpx.HTTPStatusError):
         await build()
+
+
+async def test_item_null_photo_url_falls_back_to_transaction_photo(build, routes) -> None:
+    for it in routes[ESCROW_ITEMS]["items"]:
+        it["photo_url"] = None
+
+    order = await build()
+
+    for item in order.items:
+        assert item.photo_url == (item.photo_urls[0] if item.photo_urls else "")
