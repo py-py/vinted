@@ -11,6 +11,8 @@ export type Account = Schemas["Account"]
 export const ACCOUNTS: Account[] = ["py-py", "julia.wal802"]
 export type Stats = Schemas["Stats"]
 export type Listing = Schemas["Listing"]
+export type ListingStatus = Schemas["ListingStatus"]
+export type ListingsPage = Schemas["ListingsPage"]
 export type ListingPhoto = Schemas["ListingPhoto"]
 export type ListingUpdate = Schemas["ListingUpdate"]
 export type ListingText = Schemas["ListingText"]
@@ -43,6 +45,12 @@ export type ItemsQuery = {
   q?: string
   hasSellPrice?: boolean
   account?: Account[]
+  page?: number
+  size?: number
+}
+
+export type ListingsQuery = {
+  status?: ListingStatus[]
   page?: number
   size?: number
 }
@@ -107,8 +115,12 @@ export const api = {
       body: JSON.stringify({ sell_price: sellPrice }),
     })
   },
-  listings(): Promise<Listing[]> {
-    return request("/listings")
+  listings({ status = [], page, size }: ListingsQuery = {}): Promise<ListingsPage> {
+    const params = new URLSearchParams()
+    status.forEach((s) => params.append("status", s))
+    if (page) params.set("page", String(page))
+    if (size) params.set("size", String(size))
+    return request(`/listings?${params}`)
   },
   listing(listingId: string): Promise<Listing> {
     return request(`/listings/${listingId}`)

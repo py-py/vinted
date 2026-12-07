@@ -1,10 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ExternalLink, ImageOff, Loader2, Pencil, Plus, Sparkles, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { Link, useNavigate } from "react-router"
 import { toast } from "sonner"
 
+import { ListingStatusSelect } from "@/components/shared/ListingStatusSelect"
 import { PageHeader } from "@/components/shared/PageHeader"
+import { Pagination } from "@/components/shared/Pagination"
 import { PhotoGallery } from "@/components/shared/PhotoGallery"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -26,21 +28,31 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { api, type Listing } from "@/lib/api"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { useUrlParams } from "@/hooks/use-url-params"
+import { api, type Listing, type ListingStatus } from "@/lib/api"
 import { formatDateTime } from "@/lib/format"
+import { LISTING_STATUS_ORDER, LISTING_STATUSES } from "@/lib/listing-status"
 import { cn } from "@/lib/utils"
 
+const PAGE_SIZE = 40
+
 export function ListingsPage() {
+  const [params, update] = useUrlParams()
+  const status = params.getAll("status") as ListingStatus[]
+  const page = Number(params.get("page")) || 1
   const { data, isPending, isError, error } = useQuery({
-    queryKey: ["listings"],
-    queryFn: api.listings,
+    queryKey: ["listings", "list", { status, page }],
+    queryFn: () => api.listings({ status, page, size: PAGE_SIZE }),
+    placeholderData: keepPreviousData,
   })
+  const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Listings"
-        description={data ? `${data.length} listings` : "Photos for new Vinted listings"}
+        description={data ? `${data.total} listings` : "Photos for new Vinted listings"}
         actions={
           <Button asChild>
             <Link to="/listings/new">
@@ -51,12 +63,37 @@ export function ListingsPage() {
         }
       />
 
+      <ToggleGroup
+        type="multiple"
+        variant="outline"
+        size="sm"
+        spacing={2}
+        className="flex-wrap"
+        value={status}
+        onValueChange={(value) => update({ status: value })}
+      >
+        {LISTING_STATUS_ORDER.map((s) => (
+          <ToggleGroupItem
+            key={s}
+            value={s}
+            className="rounded-full data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+          >
+            {LISTING_STATUSES[s].label}
+            {data && (
+              <span className="tabular-nums opacity-60">{data.status_counts[s] ?? 0}</span>
+            )}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+
       {isError ? (
         <p className="text-sm text-destructive">Failed to load listings: {error.message}</p>
       ) : isPending ? (
         <Skeleton className="h-96 w-full rounded-xl" />
-      ) : data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No listings yet.</p>
+      ) : data.items.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {status.length > 0 ? "No listings with this status." : "No listings yet."}
+        </p>
       ) : (
         <div className="rounded-xl border">
           <Table>
@@ -64,6 +101,7 @@ export function ListingsPage() {
               <TableRow>
                 <TableHead className="w-24" />
                 <TableHead>Title</TableHead>
+                <TableHead>Status</TableHead>
                 <TableHead>Vinted ID</TableHead>
                 <TableHead className="text-right">Photos</TableHead>
                 <TableHead className="hidden sm:table-cell">Created</TableHead>
@@ -72,13 +110,15 @@ export function ListingsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.map((listing) => (
+              {data.items.map((listing) => (
                 <ListingRow key={listing.id} listing={listing} />
               ))}
             </TableBody>
           </Table>
         </div>
       )}
+
+      <Pagination page={page} pages={pages} onPageChange={(p) => update({ page: String(p) })} />
     </div>
   )
 }
@@ -92,10 +132,8 @@ function ListingRow({ listing }: { listing: Listing }) {
   const analyze = useMutation({
     mutationFn: () => api.analyzeListing(listing.id),
     onSuccess: (updated) => {
-      queryClient.setQueryData<Listing[]>(["listings"], (old) =>
-        old?.map((l) => (l.id === updated.id ? updated : l)),
-      )
       queryClient.setQueryData(["listings", updated.id], updated)
+      void queryClient.invalidateQueries({ queryKey: ["listings"] })
       toast.success(`Saved: ${updated.title}`)
     },
     onError: () => toast.error("Analysis failed"),
@@ -104,10 +142,9 @@ function ListingRow({ listing }: { listing: Listing }) {
     mutationFn: () => api.deleteListing(listing.id),
     onSuccess: () => {
       setConfirmDelete(false)
-      queryClient.setQueryData<Listing[]>(["listings"], (old) =>
-        old?.filter((l) => l.id !== listing.id),
-      )
       queryClient.removeQueries({ queryKey: ["listings", listing.id] })
+      // Pages and status counts shift.
+      void queryClient.invalidateQueries({ queryKey: ["listings"] })
     },
     onError: () => toast.error("Failed to delete listing"),
   })
@@ -165,6 +202,9 @@ function ListingRow({ listing }: { listing: Listing }) {
               ))}
             </div>
           )}
+        </TableCell>
+        <TableCell onClick={(e) => e.stopPropagation()}>
+          <ListingStatusSelect listing={listing} />
         </TableCell>
         <TableCell className="whitespace-nowrap tabular-nums">
           {listing.item_id ? (

@@ -23,8 +23,24 @@ import {
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
-import { api, ApiError, type Listing, type ListingPhoto, type ListingUpdate } from "@/lib/api"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  api,
+  ApiError,
+  type Listing,
+  type ListingPhoto,
+  type ListingStatus,
+  type ListingUpdate,
+} from "@/lib/api"
 import { formatDateTime } from "@/lib/format"
+import { LISTING_STATUS_ORDER, LISTING_STATUSES } from "@/lib/listing-status"
+import { cn } from "@/lib/utils"
 
 // cropperjs is only needed once a photo is edited.
 const PhotoEditor = lazy(() =>
@@ -102,8 +118,9 @@ export function ListingEditPage() {
   // Not `??`: null in the draft means the ID was cleared.
   const itemId = fields ? (fields.item_id ?? null) : (listing?.item_id ?? null)
   const tags = fields ? (fields.tags ?? []) : (listing?.tags ?? [])
+  const status: ListingStatus = fields?.status ?? listing?.status ?? "inactive"
   const changeFields = (update: ListingUpdate) =>
-    setFields({ title, description, notes, item_id: itemId, tags, ...update })
+    setFields({ title, description, notes, item_id: itemId, tags, status, ...update })
   const dirty = draft != null || fields != null
   const changePhotos = (update: (photos: DraftPhoto[]) => DraftPhoto[]) => setDraft(update(photos))
 
@@ -163,7 +180,7 @@ export function ListingEditPage() {
     mutationFn: () => api.deleteListing(listingId!),
     onSuccess: () => {
       queryClient.removeQueries({ queryKey })
-      void queryClient.invalidateQueries({ queryKey: ["listings"], exact: true })
+      void queryClient.invalidateQueries({ queryKey: ["listings", "list"] })
       navigate("/listings")
     },
     onError: () => toast.error("Failed to delete listing"),
@@ -224,7 +241,7 @@ export function ListingEditPage() {
       }
     }
     await Promise.all(Array.from({ length: Math.min(PARALLEL_UPLOADS, accepted.length) }, worker))
-    void queryClient.invalidateQueries({ queryKey: ["listings"], exact: true })
+    void queryClient.invalidateQueries({ queryKey: ["listings", "list"] })
   }
 
   function cancel() {
@@ -367,6 +384,27 @@ export function ListingEditPage() {
                 className="absolute top-1.5 right-1.5"
               />
             </div>
+            <label htmlFor="listing-status" className="text-sm font-medium sm:pt-2">
+              Status
+            </label>
+            <Select
+              value={status}
+              onValueChange={(value) => changeFields({ status: value as ListingStatus })}
+            >
+              <SelectTrigger
+                id="listing-status"
+                className={cn("w-32 border-0 font-semibold", LISTING_STATUSES[status].className)}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {LISTING_STATUS_ORDER.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {LISTING_STATUSES[s].label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <label htmlFor="listing-tags" className="text-sm font-medium sm:pt-2">
               Tags
             </label>

@@ -132,7 +132,13 @@ class FirestoreStore:
     def create_listing(self) -> dict:
         """Create an empty listing with a fresh uuid4 id and return its doc."""
         now = datetime.now(UTC)
-        doc = {"id": str(uuid.uuid4()), "created_at": now, "updated_at": now, "photos": []}
+        doc = {
+            "id": str(uuid.uuid4()),
+            "status": "inactive",
+            "created_at": now,
+            "updated_at": now,
+            "photos": [],
+        }
         self.listings.document(doc["id"]).create(doc)
         return doc
 
@@ -149,7 +155,7 @@ class FirestoreStore:
         self.listings.document(listing_id).delete()
 
     def update_listing(self, listing_id: str, fields: dict) -> None:
-        """Set top-level listing fields (title, description). Raises NotFound if missing."""
+        """Set top-level listing fields (title, status, …). Raises NotFound if missing."""
         self.listings.document(listing_id).update(
             {**fields, "updated_at": firestore.SERVER_TIMESTAMP}
         )
