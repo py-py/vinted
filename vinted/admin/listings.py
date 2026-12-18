@@ -12,11 +12,15 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections import Counter
 from datetime import UTC
 from datetime import datetime
+from enum import StrEnum
+from typing import Annotated
 
 from fastapi import APIRouter
 from fastapi import HTTPException
+from fastapi import Query
 from fastapi import Response
 from fastapi import UploadFile
 from pydantic import BaseModel
@@ -28,6 +32,7 @@ from ..listing.photos import MAX_BYTES
 from ..listing.photos import MAX_PHOTOS_PER_LISTING
 from ..listing.photos import InvalidPhoto
 from ..listing.photos import process
+from .api import Page
 from .deps import PhotoStoreDep
 from .deps import StoreDep
 
@@ -39,6 +44,12 @@ router = APIRouter(prefix="/api/listings", tags=["listings"])
 ###############################################################################
 #  Schemas — API Request and Response Models
 ###############################################################################
+
+
+class ListingStatus(StrEnum):
+    INACTIVE = "inactive"  # default for new listings and docs saved before statuses existed
+    ACTIVE = "active"
+    SOLD = "sold"
 
 
 class ListingPhoto(BaseModel):
@@ -54,6 +65,7 @@ class Listing(BaseModel):
     id: str
     created_at: datetime
     updated_at: datetime
+    status: ListingStatus = ListingStatus.INACTIVE
     title: str | None = None
     description: str | None = None
     item_id: int | None = Field(
@@ -71,6 +83,7 @@ class Listing(BaseModel):
 class ListingUpdate(BaseModel):
     """Fields to change; omitted ones stay as they are, blank ones are cleared."""
 
+    status: ListingStatus | None = Field(default=None, description="null is ignored")
     title: str | None = None
     description: str | None = None
     item_id: int | None = Field(default=None, gt=0)
@@ -78,6 +91,12 @@ class ListingUpdate(BaseModel):
     tags: list[str] | None = Field(
         default=None,
         description="Replaces all tags; trimmed, blanks and duplicates dropped",
+    )
+
+
+class ListingsPage(Page[Listing]):
+    status_counts: dict[ListingStatus, int] = Field(
+        description="Listings per status, before the status filter"
     )
 
 
@@ -112,6 +131,7 @@ def _to_photo(listing_id: str, photo: dict) -> ListingPhoto:
 def _to_listing(doc: dict) -> Listing:
     return Listing(
         id=doc["id"],
+        status=doc.get("status") or ListingStatus.INACTIVE,
         title=doc.get("title"),
         description=doc.get("description"),
         item_id=doc.get("item_id"),
@@ -170,8 +190,25 @@ def _get_or_404(store: StoreDep, listing_id: uuid.UUID) -> dict:
 
 
 @router.get("")
-def list_listings(store: StoreDep) -> list[Listing]:
-    return [_to_listing(d) for d in store.list_listings()]
+def list_listings(
+    store: StoreDep,
+    status: Annotated[list[ListingStatus] | None, Query(description="Keep only these")] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    size: Annotated[int, Query(ge=1, le=200)] = 40,
+) -> ListingsPage:
+    """Newest first."""
+    listings = [_to_listing(d) for d in store.list_listings()]
+    counts = Counter(lst.status for lst in listings)
+    if status:
+        listings = [lst for lst in listings if lst.status in status]
+    start = (page - 1) * size
+    return ListingsPage(
+        items=listings[start : start + size],
+        total=len(listings),
+        page=page,
+        size=size,
+        status_counts={s: counts[s] for s in ListingStatus},
+    )
 
 
 @router.get("/tags")
@@ -203,6 +240,8 @@ def update_listing(listing_id: uuid.UUID, update: ListingUpdate, store: StoreDep
             fields[text] = (fields[text] or "").strip() or None
     if "tags" in fields:
         fields["tags"] = _clean_tags(fields["tags"])
+    if fields.get("status", "") is None:
+        del fields["status"]
     if fields:
         store.update_listing(str(listing_id), fields)
     return _to_listing(_get_or_404(store, listing_id))

@@ -167,7 +167,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Listings */
+        /**
+         * List Listings
+         * @description Newest first.
+         */
         get: operations["list_listings_api_listings_get"];
         put?: never;
         /** Create Listing */
@@ -484,6 +487,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** @default inactive */
+            status: components["schemas"]["ListingStatus"];
             /** Title */
             title?: string | null;
             /** Description */
@@ -527,6 +532,11 @@ export interface components {
              */
             created_at: string;
         };
+        /**
+         * ListingStatus
+         * @enum {string}
+         */
+        ListingStatus: "inactive" | "active" | "sold";
         /** ListingText */
         ListingText: {
             /**
@@ -545,6 +555,8 @@ export interface components {
          * @description Fields to change; omitted ones stay as they are, blank ones are cleared.
          */
         ListingUpdate: {
+            /** @description null is ignored */
+            status?: components["schemas"]["ListingStatus"] | null;
             /** Title */
             title?: string | null;
             /** Description */
@@ -558,6 +570,24 @@ export interface components {
              * @description Replaces all tags; trimmed, blanks and duplicates dropped
              */
             tags?: string[] | null;
+        };
+        /** ListingsPage */
+        ListingsPage: {
+            /** Items */
+            items: components["schemas"]["Listing"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /**
+             * Status Counts
+             * @description Listings per status, before the status filter
+             */
+            status_counts: {
+                [key: string]: number;
+            };
         };
         /** MonthStats */
         MonthStats: {
@@ -1124,7 +1154,12 @@ export interface operations {
     };
     list_listings_api_listings_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Keep only these */
+                status?: components["schemas"]["ListingStatus"][] | null;
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1137,7 +1172,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Listing"][];
+                    "application/json": components["schemas"]["ListingsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

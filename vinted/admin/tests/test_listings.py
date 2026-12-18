@@ -252,9 +252,56 @@ def test_analyze_failure_saves_nothing(
 def test_list_listings(client: TestClient, store: MagicMock) -> None:
     store.list_listings.return_value = [_listing([_photo(PHOTO_A)])]
     body = client.get("/api/listings").json()
-    assert [p["url"] for p in body[0]["photos"]] == [
+    assert body["total"] == 1
+    assert body["size"] == 40
+    assert [p["url"] for p in body["items"][0]["photos"]] == [
         f"/api/listings/{LISTING_ID}/photos/{PHOTO_A}"
     ]
+
+
+def _listings_with_statuses(*statuses: str | None) -> list[dict]:
+    docs = []
+    for i, status in enumerate(statuses):
+        doc = {**_listing(), "id": f"6f1d2b0c-0000-4a4a-8b8b-{i:012d}"}
+        if status:
+            doc["status"] = status
+        docs.append(doc)
+    return docs
+
+
+def test_listing_without_status_is_inactive(client: TestClient, store: MagicMock) -> None:
+    store.get_listing.return_value = _listing()
+    assert client.get(f"/api/listings/{LISTING_ID}").json()["status"] == "inactive"
+
+
+def test_list_listings_filters_by_status_and_counts(client: TestClient, store: MagicMock) -> None:
+    store.list_listings.return_value = _listings_with_statuses(None, "active", "sold", "active")
+    body = client.get("/api/listings", params={"status": ["active", "sold"]}).json()
+    assert [i["status"] for i in body["items"]] == ["active", "sold", "active"]
+    assert body["total"] == 3
+    assert body["status_counts"] == {"inactive": 1, "active": 2, "sold": 1}
+
+
+def test_list_listings_paginates(client: TestClient, store: MagicMock) -> None:
+    store.list_listings.return_value = _listings_with_statuses(*[None] * 5)
+    body = client.get("/api/listings", params={"page": 2, "size": 2}).json()
+    assert [i["id"][-1] for i in body["items"]] == ["2", "3"]
+    assert body["total"] == 5
+
+
+def test_update_listing_sets_status(client: TestClient, store: MagicMock) -> None:
+    client.patch(f"/api/listings/{LISTING_ID}", json={"status": "sold"})
+    store.update_listing.assert_called_once_with(LISTING_ID, {"status": "sold"})
+
+
+def test_update_listing_ignores_null_status(client: TestClient, store: MagicMock) -> None:
+    client.patch(f"/api/listings/{LISTING_ID}", json={"status": None, "title": "T"})
+    store.update_listing.assert_called_once_with(LISTING_ID, {"title": "T"})
+
+
+def test_update_listing_rejects_unknown_status(client: TestClient, store: MagicMock) -> None:
+    resp = client.patch(f"/api/listings/{LISTING_ID}", json={"status": "gone"})
+    assert resp.status_code == 422
 
 
 def test_get_listing_returns_photos_in_order(client: TestClient) -> None:
