@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 
-import httpx
+from curl_cffi.requests import AsyncSession
 
 from vinted.account.cookies import load_cookies
 from vinted.account.purchases.api import _amount
@@ -16,15 +16,16 @@ from vinted.account.purchases.api import _currency
 from vinted.account.purchases.api import fetch_escrow_order
 from vinted.account.purchases.api import fetch_transaction
 from vinted.constants import ESCROW_ORDERS_URL
-from vinted.constants import USER_AGENT
+from vinted.utils import JSON_ACCEPT
 from vinted.utils import get_with_backoff
+from vinted.utils import vinted_client
 
 from .models import Sale
 from .models import SaleItem
 
 
 async def fetch_sold_orders(
-    client: httpx.AsyncClient,
+    client: AsyncSession,
     *,
     status: str = "completed",
     per_page: int = 100,
@@ -70,7 +71,7 @@ def allocate_sold_prices(total: float, listed: list[float]) -> list[float]:
     return prices
 
 
-async def build_sale(client: httpx.AsyncClient, raw: dict) -> Sale:
+async def build_sale(client: AsyncSession, raw: dict) -> Sale:
     transaction_id = raw["transaction_id"]
     escrow, transaction = await asyncio.gather(
         fetch_escrow_order(client, transaction_id),
@@ -140,14 +141,7 @@ async def fetch_sales(
 ) -> list[Sale]:
     skip = skip_transaction_ids or set()
     cookies = load_cookies()
-    async with httpx.AsyncClient(
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept": "application/json, text/plain, */*",
-        },
-        cookies=cookies,
-        follow_redirects=True,
-    ) as client:
+    async with vinted_client(headers=JSON_ACCEPT, cookies=cookies) as client:
         raw_orders = await fetch_sold_orders(
             client, status=status, per_page=per_page, max_pages=max_pages
         )

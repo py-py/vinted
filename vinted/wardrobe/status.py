@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 
-import httpx
+from curl_cffi.requests import AsyncSession
 
 from ..constants import PRODUCT_URL
 from ..utils import get_with_backoff
@@ -46,7 +46,7 @@ def parse_item_state(html: str) -> ItemState:
     return ItemState.UNKNOWN
 
 
-async def check_item_state(client: httpx.AsyncClient, item_id: int | str) -> ItemState:
+async def check_item_state(client: AsyncSession, item_id: int | str) -> ItemState:
     """
     Fetch the item page and classify it. Raises on errors other than 404.
 

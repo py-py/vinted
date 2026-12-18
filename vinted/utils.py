@@ -5,7 +5,12 @@ import random
 import re
 from itertools import islice
 
-import httpx
+from curl_cffi.requests import AsyncSession
+from curl_cffi.requests import Response
+
+# Cloudflare 403s httpx on its TLS fingerprint; curl_cffi presents Chrome's.
+IMPERSONATE = "chrome"
+JSON_ACCEPT = {"Accept": "application/json, text/plain, */*"}
 
 
 def parse_item_id(url: str) -> str | None:
@@ -15,6 +20,22 @@ def parse_item_id(url: str) -> str | None:
     """
     match = re.search(r"/items/(\d+)", url)
     return match.group(1) if match else None
+
+
+def vinted_client(
+    *,
+    headers: dict[str, str] | None = None,
+    cookies: dict[str, str] | None = None,
+    timeout: float = 30.0,
+) -> AsyncSession:
+    """Async session for Vinted hosts, impersonating Chrome (UA included)."""
+    return AsyncSession(
+        impersonate=IMPERSONATE,
+        headers=headers,
+        cookies=cookies,
+        timeout=timeout,
+        allow_redirects=True,
+    )
 
 
 def chunked(item, n):
@@ -28,15 +49,15 @@ def chunked(item, n):
 
 
 async def get_with_backoff(
-    client: httpx.AsyncClient,
+    client: AsyncSession,
     url: str,
     *,
     params: dict | None = None,
     max_retries: int = 5,
-) -> httpx.Response:
+) -> Response:
     """GET with exponential backoff on 429."""
     backoff = 2.0
-    resp: httpx.Response | None = None
+    resp: Response | None = None
     for attempt in range(max_retries):
         resp = await client.get(url, params=params)
         if resp.status_code == 429:

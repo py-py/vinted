@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import re
 
-import httpx
 from bs4 import BeautifulSoup
+from curl_cffi import requests
 
 from ..constants import CATALOG_URL
-from ..constants import USER_AGENT
+from ..utils import IMPERSONATE
 from ..utils import parse_item_id
 
 
@@ -14,7 +14,7 @@ def parse_catalog(catalog_id: int, page_number: int = 1) -> list[dict]:
     """Parse Vinted catalog page and return a list of item dicts."""
     url = CATALOG_URL.format(catalog_id=catalog_id, page=page_number)
 
-    resp = httpx.get(url, headers={"User-Agent": USER_AGENT}, follow_redirects=True)
+    resp = requests.get(url, impersonate=IMPERSONATE, allow_redirects=True)
     resp.raise_for_status()
 
     soup = BeautifulSoup(resp.text, "html.parser")

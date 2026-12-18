@@ -6,21 +6,18 @@ import re
 import sys
 from pathlib import Path
 
-import httpx
 from bs4 import BeautifulSoup
 
 from ..constants import PRODUCT_URL
-from ..constants import USER_AGENT
 from ..models import VintedProduct
 from ..models import VintedSeller
+from ..utils import vinted_client
 
 
 async def scrape_product(product_id: str, catalog_id: str | None = None) -> VintedProduct:
     url = PRODUCT_URL.format(product_id=product_id)
 
-    async with httpx.AsyncClient(
-        headers={"User-Agent": USER_AGENT}, follow_redirects=True
-    ) as client:
+    async with vinted_client() as client:
         print(f"-> Fetching: {url}")
         resp = await client.get(url)
         resp.raise_for_status()
@@ -120,7 +117,7 @@ async def save_images(image_urls: list[str], folder: Path) -> None:
     """Download images to ./media/products/{product_id}/."""
     folder.mkdir(parents=True, exist_ok=True)
 
-    async with httpx.AsyncClient() as client:
+    async with vinted_client() as client:
 
         async def _download(i: int, url: str) -> None:
             resp = await client.get(url)

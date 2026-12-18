@@ -10,9 +10,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 
-import httpx
-
-from ..constants import USER_AGENT
+from ..utils import JSON_ACCEPT
+from ..utils import vinted_client
 from .cookies import load_cookies
 
 CATALOG_ITEMS_URL = "https://www.vinted.pl/api/v2/catalog/items"
@@ -46,19 +45,10 @@ async def fetch_catalog_items(
     if color_ids:
         base_params["color_ids[]"] = color_ids
 
-    headers = {
-        "User-Agent": USER_AGENT,
-        "Accept": "application/json, text/plain, */*",
-    }
-
     all_items: list[dict] = []
     page = 1
 
-    async with httpx.AsyncClient(
-        headers=headers,
-        cookies=cookies,
-        follow_redirects=True,
-    ) as client:
+    async with vinted_client(headers=JSON_ACCEPT, cookies=cookies) as client:
         while True:
             resp = await client.get(url=CATALOG_ITEMS_URL, params={**base_params, "page": page})
             resp.raise_for_status()

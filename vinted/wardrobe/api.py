@@ -4,10 +4,9 @@ import re
 from datetime import UTC
 from datetime import datetime
 
-import httpx
-
-from ..constants import USER_AGENT
+from ..utils import JSON_ACCEPT
 from ..utils import get_with_backoff
+from ..utils import vinted_client
 from .models import MemberState
 
 WARDROBE_API_URL = "https://www.vinted.pl/api/v2/wardrobe/{user_id}/items"
@@ -53,15 +52,13 @@ async def fetch_wardrobe(
     items: list[dict] = []
     page = 1
 
-    async with httpx.AsyncClient(
+    async with vinted_client(
         headers={
-            "User-Agent": USER_AGENT,
-            "Accept": "application/json, text/plain, */*",
+            **JSON_ACCEPT,
             "Accept-Language": "en-US,en;q=0.9",
             "Referer": MEMBER_URL.format(user_id=user_id),
             "X-Requested-With": "XMLHttpRequest",
         },
-        follow_redirects=True,
     ) as client:
         resp = await client.get(MEMBER_URL.format(user_id=user_id))
         if resp.status_code == 404:

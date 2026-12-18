@@ -10,11 +10,10 @@ from __future__ import annotations
 import asyncio
 import sys
 
-import httpx
-
 from vinted.account.cookies import load_cookies
 from vinted.account.cookies import user_id_from_token
-from vinted.constants import USER_AGENT
+from vinted.utils import JSON_ACCEPT
+from vinted.utils import vinted_client
 
 FAVOURITES_URL = "https://www.vinted.pl/api/v2/users/{user_id}/items/favourites"
 
@@ -29,19 +28,10 @@ async def fetch_favourites(
 
     url = FAVOURITES_URL.format(user_id=user_id)
 
-    headers = {
-        "User-Agent": USER_AGENT,
-        "Accept": "application/json, text/plain, */*",
-    }
-
     all_items: list[dict] = []
     page = 1
 
-    async with httpx.AsyncClient(
-        headers=headers,
-        cookies=cookies,
-        follow_redirects=True,
-    ) as client:
+    async with vinted_client(headers=JSON_ACCEPT, cookies=cookies) as client:
         while True:
             resp = await client.get(url, params={"per_page": per_page, "page": page})
             resp.raise_for_status()

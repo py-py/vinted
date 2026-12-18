@@ -11,10 +11,10 @@ from dataclasses import field
 from datetime import UTC
 from datetime import datetime
 
-import httpx
+from curl_cffi.requests.exceptions import RequestException
 
-from ..constants import USER_AGENT
 from ..storage import FirestoreStore
+from ..utils import vinted_client
 from .api import fetch_wardrobe
 from .api import listed_at
 from .api import parse_item
@@ -119,13 +119,11 @@ async def sync_wardrobe(user_id: str, store: FirestoreStore) -> SyncResult:
 
     if result.missing:
         print(f"-> Checking {len(result.missing)} missing item(s)")
-        async with httpx.AsyncClient(
-            headers={"User-Agent": USER_AGENT}, follow_redirects=True
-        ) as client:
+        async with vinted_client() as client:
             for item_id in result.missing:
                 try:
                     state = await check_item_state(client, item_id)
-                except httpx.HTTPError as exc:
+                except RequestException as exc:
                     # Keep the saved state; the item is re-checked next run.
                     print(f"   ! {item_id}: {exc!r}")
                     continue

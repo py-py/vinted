@@ -5,6 +5,7 @@ description = "Scrape Vinted favourites and analyse them with Gemini."
 requires-python = ">=3.12"
 dependencies = [
     "beautifulsoup4==4.14.3",
+    "curl-cffi==0.17.1",
     "fastapi[standard]==0.161.0",
     "google-cloud-firestore==2.27.0",
     "google-cloud-storage==3.10.1",

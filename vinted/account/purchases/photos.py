@@ -6,10 +6,8 @@ from __future__ import annotations
 
 import asyncio
 
-import httpx
-
-from ...constants import USER_AGENT
 from ...storage import PhotoStore
+from ...utils import vinted_client
 
 _MAX_CONCURRENT_UPLOADS = 8
 
@@ -27,11 +25,7 @@ async def backfill_photos(
     photo_store: PhotoStore = store or PhotoStore()
     semaphore = asyncio.Semaphore(_MAX_CONCURRENT_UPLOADS)
 
-    async with httpx.AsyncClient(
-        headers={"User-Agent": USER_AGENT},
-        timeout=30.0,
-        follow_redirects=True,
-    ) as client:
+    async with vinted_client() as client:
 
         async def _upload(item_id: int, url: str) -> None:
             async with semaphore:

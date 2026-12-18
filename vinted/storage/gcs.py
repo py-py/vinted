@@ -13,7 +13,7 @@ import asyncio
 import os
 import re
 
-import httpx
+from curl_cffi.requests import AsyncSession
 from google.api_core import exceptions as gcp_exceptions
 from google.cloud import storage
 
@@ -53,7 +53,7 @@ class PhotoStore:
         self,
         item_id: int,
         url: str,
-        client: httpx.AsyncClient,
+        client: AsyncSession,
     ) -> str | None:
         """
         Download a Vinted photo and store it under items/{item_id}/images/{token}.jpeg.
