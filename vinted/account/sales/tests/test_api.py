@@ -3,9 +3,10 @@ Tests for vinted.account.sales.api against recorded Vinted API responses.
 
 Fixtures in ./fixtures/ are raw JSON responses captured on 2026-10-24
 from api.vinted.pl escrow-orders (type=sold, status=completed, per_page=2),
-plus escrow_orders/{tx}/items and transactions/{tx} for bundle 22009759206
+plus transactions/{tx} for bundle 22009759206
 (4 items, listed 170 PLN, sold for 123.82). escrow_order.json was re-captured
-on 2026-11-23 from api.vinted.pl/escrow-orders/api/v2/escrow-orders/{tx}.
+on 2026-11-23 from api.vinted.pl/escrow-orders/api/v2/escrow-orders/{tx};
+its `items[]` is the item list (escrow_orders/{tx}/items 404s since 2026-12).
 Buyer/seller login+photo are scrubbed.
 
 Run:
@@ -22,7 +23,6 @@ from pathlib import Path
 import httpx
 import pytest
 
-from vinted.constants import ESCROW_ITEMS_URL
 from vinted.constants import ESCROW_ORDER_URL
 from vinted.constants import ESCROW_ORDERS_URL
 from vinted.constants import TRANSACTION_URL
@@ -135,7 +135,6 @@ def routes() -> dict[str, dict]:
     """Responses by URL (query ignored); tests may mutate or drop entries."""
     return {
         ESCROW_ORDER_URL.format(transaction_id=BUNDLE_TX): load("escrow_order"),
-        ESCROW_ITEMS_URL.format(transaction_id=BUNDLE_TX): load("escrow_order_items"),
         TRANSACTION_URL.format(transaction_id=BUNDLE_TX): load("transaction"),
     }
 
@@ -215,7 +214,7 @@ async def test_bundle_sold_prices_split_by_listed_price(build) -> None:
 async def test_single_item_sold_price_is_items_price(build, routes) -> None:
     tx = routes[TRANSACTION_URL.format(transaction_id=BUNDLE_TX)]["transaction"]
     tx["order"]["items"] = tx["order"]["items"][:1]
-    escrow_items = routes[ESCROW_ITEMS_URL.format(transaction_id=BUNDLE_TX)]
+    escrow_items = routes[ESCROW_ORDER_URL.format(transaction_id=BUNDLE_TX)]["escrow_order"]
     escrow_items["items"] = escrow_items["items"][:1]
     sale = await build()
 
@@ -226,7 +225,7 @@ async def test_single_item_sold_price_is_items_price(build, routes) -> None:
 async def test_deleted_listings_fall_back_to_escrow_items(build, routes) -> None:
     """Old sold listings get deleted: transaction has `order.items: []`."""
     routes[TRANSACTION_URL.format(transaction_id=BUNDLE_TX)]["transaction"]["order"]["items"] = []
-    for it in routes[ESCROW_ITEMS_URL.format(transaction_id=BUNDLE_TX)]["items"]:
+    for it in routes[ESCROW_ORDER_URL.format(transaction_id=BUNDLE_TX)]["escrow_order"]["items"]:
         it["is_deleted"] = True
         it["photo_url"] = None
     sale = await build()

@@ -15,8 +15,8 @@ sequenceDiagram
 
     loop each transaction_id
         par
-            S->>V: GET /api/v2/escrow_orders/{tx}/items
-            V-->>S: items[]: id, title, is_deleted, photo_url
+            S->>V: GET api.vinted.pl/escrow-orders/api/v2/escrow-orders/{tx}
+            V-->>S: payment_data, items[]: id, title, is_deleted, photo_url
         and
             S->>V: GET /api/v2/transactions/{tx}
             V-->>S: order.items[]: size, condition, price, photos, url
@@ -29,8 +29,8 @@ sequenceDiagram
 
 | Field | Source |
 |---|---|
-| `id`, `title`, `is_deleted`, `photo_url` | `escrow_orders/{tx}/items` |
+| `id`, `title`, `is_deleted`, `photo_url` | `escrow-orders/{tx}` → `items[]` |
 | `size`, `condition` | `transactions/{tx}` → `size_title`, `status` |
 | `listed_price` | `transactions/{tx}` → `price` (in PLN) |
 | `url`, `catalog_id`, `photo_urls` | `transactions/{tx}` |
-| `paid_price` | `escrow_orders/{tx}/items` → `paid_price_in_seller_currency` — **`null` since ~2026-09** |
+| `paid_price` | `escrow-orders/{tx}` → `items[].paid_price_in_seller_currency` — **absent since ~2026-09** |

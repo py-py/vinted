@@ -12,8 +12,8 @@ moves and request quirks are in `../purchases/CLAUDE.md`. Per sale:
 
 - `ESCROW_ORDERS_URL?type=sold` → list of sold orders (paginated, same shape
   as purchases).
-- `ESCROW_ORDER_URL` → items price + shipment.
-- `ESCROW_ITEMS_URL` → item ids/titles (kept for deleted listings).
+- `ESCROW_ORDER_URL` → items price + shipment + `items[]` (ids/titles, kept
+  for deleted listings).
 - `TRANSACTION_URL` → per-item listed price/photos/url + buyer.
 
 ## Facts

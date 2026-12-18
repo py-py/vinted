@@ -14,7 +14,6 @@ from vinted.account.cookies import load_cookies
 from vinted.account.purchases.api import _amount
 from vinted.account.purchases.api import _currency
 from vinted.account.purchases.api import fetch_escrow_order
-from vinted.account.purchases.api import fetch_escrow_order_items
 from vinted.account.purchases.api import fetch_transaction
 from vinted.constants import ESCROW_ORDERS_URL
 from vinted.constants import USER_AGENT
@@ -73,11 +72,11 @@ def allocate_sold_prices(total: float, listed: list[float]) -> list[float]:
 
 async def build_sale(client: httpx.AsyncClient, raw: dict) -> Sale:
     transaction_id = raw["transaction_id"]
-    escrow, items_data, transaction = await asyncio.gather(
+    escrow, transaction = await asyncio.gather(
         fetch_escrow_order(client, transaction_id),
-        fetch_escrow_order_items(client, transaction_id),
         fetch_transaction(client, transaction_id),
     )
+    items_data = escrow.get("items") or []
 
     payment = escrow.get("payment_data") or {}
     items_price_dict = (payment.get("items_price") or {}).get("price") or raw.get("price") or {}

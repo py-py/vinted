@@ -9,8 +9,9 @@ escrow_orders/{tx} endpoints now 404). Buyer/seller login+photo scrubbed.
 They reflect the API shape after ~2026-11:
   - purchased orders list: no `photo`, thumbnail is top-level `photo_url`;
     `conversation_id` is a UUID string, `date` is UTC with `Z`.
-  - escrow_orders/{tx}/items: `size`, `status` are "" and
-    `paid_price_in_seller_currency` is null; size/condition come from
+  - item list comes from escrow_order.json `items[]` (the www.vinted.pl
+    escrow_orders/{tx}/items endpoint 404s since 2026-12): `size`, `status`
+    are null and there is no paid price; size/condition come from
     transactions/{tx} -> order.items[].
 
 Run:
@@ -27,7 +28,6 @@ from pathlib import Path
 import httpx
 import pytest
 
-from vinted.constants import ESCROW_ITEMS_URL
 from vinted.constants import ESCROW_ORDER_URL
 from vinted.constants import ESCROW_ORDERS_URL
 from vinted.constants import TRANSACTION_URL
@@ -42,7 +42,6 @@ TX = 22646003889
 CONVERSATION_ID = "01a0e1f0-5731-7836-9bf0-76c74a079965"
 
 ESCROW_ORDER = ESCROW_ORDER_URL.format(transaction_id=TX)
-ESCROW_ITEMS = ESCROW_ITEMS_URL.format(transaction_id=TX)
 TRANSACTION = TRANSACTION_URL.format(transaction_id=TX)
 
 
@@ -143,7 +142,6 @@ def routes() -> dict[str, dict]:
     """Responses by URL (query ignored); tests may mutate or drop entries."""
     return {
         ESCROW_ORDER: load("escrow_order"),
-        ESCROW_ITEMS: load("escrow_order_items"),
         TRANSACTION: load("transaction"),
     }
 
@@ -259,7 +257,7 @@ async def test_items_without_paid_price(build) -> None:
 
 async def test_items_prefer_escrow_values_when_present(build, routes) -> None:
     """Legacy shape: escrow items carried size/status/paid price themselves."""
-    routes[ESCROW_ITEMS]["items"][0].update(
+    routes[ESCROW_ORDER]["escrow_order"]["items"][0].update(
         size="39",
         status="Very good",
         paid_price_in_seller_currency={"amount": "12.00", "currency_code": "EUR"},
@@ -281,7 +279,7 @@ async def test_raises_on_http_error(build, routes) -> None:
 
 
 async def test_item_null_photo_url_falls_back_to_transaction_photo(build, routes) -> None:
-    for it in routes[ESCROW_ITEMS]["items"]:
+    for it in routes[ESCROW_ORDER]["escrow_order"]["items"]:
         it["photo_url"] = None
 
     order = await build()

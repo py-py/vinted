@@ -11,7 +11,6 @@ import asyncio
 import httpx
 
 from vinted.account.cookies import load_cookies
-from vinted.constants import ESCROW_ITEMS_URL
 from vinted.constants import ESCROW_ORDER_URL
 from vinted.constants import ESCROW_ORDERS_URL
 from vinted.constants import TRANSACTION_URL
@@ -77,13 +76,6 @@ async def fetch_escrow_order(client: httpx.AsyncClient, transaction_id: int) -> 
     return resp.json().get("escrow_order", {})
 
 
-async def fetch_escrow_order_items(client: httpx.AsyncClient, transaction_id: int) -> list[dict]:
-    """Per-item details (title, size, condition, paid_price) for a transaction."""
-    resp = await get_with_backoff(client, ESCROW_ITEMS_URL.format(transaction_id=transaction_id))
-    resp.raise_for_status()
-    return resp.json().get("items", [])
-
-
 async def fetch_transaction(client: httpx.AsyncClient, transaction_id: int) -> dict:
     """Transaction with `order.items[]` (photos, url, catalog_id, listed price) and seller."""
     resp = await get_with_backoff(client, TRANSACTION_URL.format(transaction_id=transaction_id))
@@ -94,11 +86,12 @@ async def fetch_transaction(client: httpx.AsyncClient, transaction_id: int) -> d
 async def build_order(client: httpx.AsyncClient, raw_order: dict) -> Order:
     transaction_id = raw_order["transaction_id"]
     conversation_id = raw_order["conversation_id"]
-    escrow, items_data, transaction = await asyncio.gather(
+    escrow, transaction = await asyncio.gather(
         fetch_escrow_order(client, transaction_id),
-        fetch_escrow_order_items(client, transaction_id),
         fetch_transaction(client, transaction_id),
     )
+    # escrow_orders/{tx}/items 404s since 2026-12; the escrow detail embeds them
+    items_data = escrow.get("items") or []
 
     payment = escrow.get("payment_data", {})
     tx_items_by_id = {it["id"]: it for it in transaction.get("order", {}).get("items", [])}
